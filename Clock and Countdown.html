@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Orasan at Countdown</title>
+<meta name="claude:search" content="A real-time clock with the date and a countdown timer. Choose 12-hour or 24-hour format. Large numbers in tiles, like a flip clock.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#dfe9e8;--ink:#10343b;--tile:#10343b;--num:#f4fbf9;--on:#f2a900;box-sizing:border-box;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c2429;--ink:#e3f1ef;--tile:#17424a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0c2429;--ink:#e3f1ef;--tile:#17424a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 1.15rem "Barlow Condensed","Arial Narrow",sans-serif;text-align:center}
+main{max-width:720px;margin:auto;padding:32px 16px}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+button,input{font:inherit;color:var(--ink);background:transparent;border:2px solid var(--ink);border-radius:6px;padding:6px 14px}
+button{cursor:pointer}
+button[aria-pressed="true"]{background:var(--on);border-color:var(--on);color:#10343b}
+:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+#time{display:flex;gap:2vw;justify-content:center;margin:28px 0 8px}
+.u{flex:1;max-width:170px}
+.u b{display:block;background:var(--tile);color:var(--num);border-radius:10px;font-size:clamp(2.6rem,14vw,7rem);line-height:1.35;font-variant-numeric:tabular-nums}
+#extra{font-size:1.8rem;font-weight:700;min-height:2.2rem}
+#date{font-size:1.5rem}
+[hidden]{display:none!important}
+#min{width:7em}
+</style>
+</head>
+<body>
+<main>
+<div class="row">
+<button id="mClock" aria-pressed="true">Clock</button>
+<button id="mDown" aria-pressed="false">Countdown</button>
+</div>
+<div class="row">
+<button id="h12" aria-pressed="true">12-hour</button>
+<button id="h24" aria-pressed="false">24-hour</button>
+</div>
+<div id="time"></div>
+<div id="extra" aria-live="polite"></div>
+<div id="date"></div>
+<section id="panel" hidden>
+<div class="row">
+<label>Count down to <input type="datetime-local" id="target" step="1"></label>
+</div>
+<div class="row">
+<input type="number" id="min" min="1" placeholder="Minutes" aria-label="Number of minutes">
+<button id="go">Start</button>
+<button id="ny">New Year</button>
+</div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+let down=false,is12=true,target;
+function setTarget(d){
+  target=d;
+  $('target').value=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,19);
+  draw();
+}
+const newYear=()=>new Date(new Date().getFullYear()+1,0,1);
+function tiles(list){
+  $('time').innerHTML=list.map(([v,l])=>`<div class="u"><b>${pad(v)}</b>${l}</div>`).join('');
+}
+function draw(){
+  const now=new Date();
+  const fmtDate={weekday:'long',year:'numeric',month:'long',day:'numeric'};
+  $('date').textContent=now.toLocaleDateString('en-US',fmtDate);
+  if(!down){
+    const h=now.getHours();
+    tiles([[is12?h%12||12:h,'Hours'],[now.getMinutes(),'Minutes'],[now.getSeconds(),'Seconds']]);
+    $('extra').textContent=is12?(h<12?'AM':'PM'):'';
+    return;
+  }
+  const s=Math.max(0,Math.ceil((target-now)/1000));
+  const d=Math.floor(s/86400);
+  const list=[[Math.floor(s/3600)%24,'Hours'],[Math.floor(s/60)%60,'Minutes'],[s%60,'Seconds']];
+  if(d) list.unshift([d,'Days']);
+  tiles(list);
+  $('extra').textContent=s?'Until '+target.toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short',hour12:is12}):'Time’s up!';
+}
+function press(a,b){$(a).setAttribute('aria-pressed',true);$(b).setAttribute('aria-pressed',false);draw()}
+$('mClock').onclick=()=>{down=false;$('panel').hidden=true;press('mClock','mDown')};
+$('mDown').onclick=()=>{down=true;$('panel').hidden=false;press('mDown','mClock')};
+$('h12').onclick=()=>{is12=true;press('h12','h24')};
+$('h24').onclick=()=>{is12=false;press('h24','h12')};
+$('target').onchange=e=>{if(e.target.value){target=new Date(e.target.value);draw()}};
+$('go').onclick=()=>{const m=+$('min').value;if(m>0)setTarget(new Date(Date.now()+m*60000));else $('min').focus()};
+$('ny').onclick=()=>setTarget(newYear());
+setTarget(newYear());
+setInterval(draw,250);
+</script>
+</body>
+</html>
